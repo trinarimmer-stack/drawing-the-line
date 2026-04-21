@@ -1,0 +1,1430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Drawing the Line</title>
+<style>
+/* ── Reset ──────────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; overflow: hidden; }
+
+/* ── Stage ──────────────────────────────────────────────────────────────────── */
+.stage {
+  position: relative;
+  width: 100vw; height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  background: #0d1117;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  overflow: hidden;
+}
+.bg {
+  position: absolute; inset: -5%;
+  width: 110%; height: 110%;
+  overflow: hidden; z-index: 0;
+}
+.bg video {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  filter: blur(9px) brightness(0.45);
+  display: block;
+}
+
+/* ── Screen base ────────────────────────────────────────────────────────────── */
+.screen {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1;
+  opacity: 0; pointer-events: none;
+  transition: opacity 0.45s ease;
+}
+.screen.active { opacity: 1; pointer-events: auto; }
+
+/* ── Screen 0: Stats Hook ───────────────────────────────────────────────────── */
+.stats-card {
+  max-width: 720px; width: 93%;
+  background: rgba(0,0,0,0.62);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 28px;
+  padding: 52px 56px 48px;
+  color: #fff;
+  text-align: center;
+}
+.stats-eyebrow {
+  font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: #0B84FF; margin-bottom: 16px;
+}
+.stats-headline {
+  font-size: 3rem; font-weight: 800;
+  letter-spacing: -0.04em; line-height: 1.1;
+  margin-bottom: 36px;
+}
+.stats-row {
+  display: grid; grid-template-columns: repeat(3,1fr);
+  gap: 24px; margin-bottom: 44px;
+}
+.stat-block {
+  background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 16px; padding: 24px 16px 20px;
+}
+.stat-number {
+  font-size: 2.4rem; font-weight: 800;
+  letter-spacing: -0.04em; color: #fff;
+  line-height: 1; margin-bottom: 10px;
+}
+.stat-text {
+  font-size: 0.8rem; line-height: 1.55;
+  color: rgba(255,255,255,0.65);
+}
+.stat-source {
+  display: block; font-size: 0.68rem;
+  color: rgba(255,255,255,0.55);
+}
+.stat-source a {
+  color: rgba(255,255,255,0.72);
+  text-decoration: underline; text-underline-offset: 2px;
+}
+.stat-source a:hover { color: #fff; }
+.stats-cta {
+  font-size: 1rem; color: rgba(255,255,255,0.6);
+  margin-bottom: 0; line-height: 1.65;
+  font-style: italic;
+}
+.stats-cta + .begin-btn {
+  margin-top: 80px;
+}
+.begin-btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 15px 36px; border-radius: 14px; border: none;
+  background: #0B84FF; color: #fff;
+  font-size: 1rem; font-weight: 600; font-family: inherit;
+  cursor: pointer; transition: background 0.2s, transform 0.15s;
+}
+.begin-btn:hover { background: #0070E0; transform: translateY(-1px); }
+
+/* ── Screen 1: Personalization ──────────────────────────────────────────────── */
+.form-card {
+  background: rgba(255,255,255,0.07);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(255,255,255,0.13);
+  border-radius: 24px;
+  padding: 48px 52px;
+  max-width: 460px; width: 92%;
+  color: #fff;
+}
+.form-card h1 {
+  font-size: 1.45rem; font-weight: 700;
+  letter-spacing: -0.02em; margin-bottom: 6px;
+}
+.form-card .subtitle {
+  font-size: 0.88rem; color: rgba(255,255,255,0.55);
+  margin-bottom: 36px; line-height: 1.5;
+}
+.field-label {
+  display: block; font-size: 0.78rem; font-weight: 600;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: rgba(255,255,255,0.72); margin-bottom: 10px;
+}
+.name-input {
+  width: 100%; padding: 13px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(255,255,255,0.4);
+  background: rgba(255,255,255,0.08);
+  color: #fff; font-size: 1rem; font-family: inherit;
+  transition: border-color 0.2s;
+  margin-bottom: 32px;
+}
+.name-input::placeholder { color: rgba(255,255,255,0.4); }
+.name-input:focus { border-color: #0B84FF; outline: none; }
+.name-input:focus-visible { outline: 2px solid #0B84FF; outline-offset: -2px; }
+
+.tenure-options { display: flex; flex-direction: column; gap: 10px; margin-bottom: 32px; }
+.tenure-btn {
+  padding: 13px 16px; border-radius: 12px;
+  border: 1.5px solid rgba(255,255,255,0.4);
+  background: rgba(255,255,255,0.05);
+  color: #fff; font-family: inherit;
+  cursor: pointer; text-align: left;
+  transition: background 0.2s, border-color 0.2s;
+}
+.tenure-btn:hover {
+  background: rgba(255,255,255,0.1);
+  border-color: rgba(255,255,255,0.35);
+}
+.tenure-btn.selected {
+  background: rgba(11,132,255,0.2);
+  border-color: #0B84FF;
+}
+.tenure-title { display: block; font-size: 0.9rem; font-weight: 600; }
+.tenure-sub   { display: block; font-size: 0.78rem; color: rgba(255,255,255,0.72); margin-top: 2px; }
+
+.start-btn {
+  width: 100%; padding: 15px;
+  border-radius: 13px; border: none;
+  background: #0B84FF; color: #fff;
+  font-size: 0.95rem; font-weight: 600; font-family: inherit;
+  cursor: pointer; transition: background 0.2s, opacity 0.2s;
+  opacity: 0.35; pointer-events: none;
+}
+.start-btn.ready { opacity: 1; pointer-events: auto; }
+.start-btn.ready:hover { background: #0070E0; }
+
+/* ── Screen 2: Intro ────────────────────────────────────────────────────────── */
+#s2 { align-items: center; justify-content: center; }
+
+/* Full-screen scene: character anchored to bottom-left, card floats right */
+.intro-scene {
+  position: absolute; inset: 0;
+  display: flex; align-items: flex-end;
+}
+
+.intro-char-wrap {
+  position: absolute;
+  left: 4%; bottom: 0;
+  width: 36%; max-width: 500px;
+  height: 92%;
+  z-index: 2;
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.intro-char-wrap img {
+  position: absolute; bottom: 0; left: 0;
+  height: 100%; width: auto;
+}
+.char-ph {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 10px; width: 100%; height: 100%;
+  color: rgba(255,255,255,0.3); font-size: 0.75rem;
+}
+.char-ph-icon {
+  width: 64px; height: 64px; border-radius: 50%;
+  background: rgba(255,255,255,0.08);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.8rem; font-weight: 700; color: rgba(255,255,255,0.35);
+}
+
+.intro-card {
+  position: absolute;
+  left: 38%; top: 50%; transform: translateY(-50%);
+  width: 48%; max-width: 560px;
+  padding: 44px 48px;
+  background: rgba(0,0,0,0.62);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 28px;
+  color: #fff;
+  z-index: 1;
+}
+.intro-text { width: 100%; }
+.intro-eyebrow {
+  font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: #0B84FF; margin-bottom: 14px;
+}
+.intro-text h2 {
+  font-size: 1.5rem; font-weight: 700;
+  letter-spacing: -0.02em; margin-bottom: 16px;
+}
+.intro-scenario {
+  font-size: 1rem; line-height: 1.7;
+  color: rgba(255,255,255,0.78); margin-bottom: 32px;
+}
+.continue-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 13px 28px; border-radius: 12px; border: none;
+  background: #0B84FF; color: #fff;
+  font-size: 0.92rem; font-weight: 600; font-family: inherit;
+  cursor: pointer; transition: background 0.2s;
+}
+.continue-btn:hover { background: #0070E0; }
+
+/* ── Screen 3: Phone ────────────────────────────────────────────────────────── */
+.phone-wrap { display: flex; align-items: center; justify-content: center; }
+.phone-frame {
+  --ph: min(92vh, 660px);
+  --pw: calc(var(--ph) * 0.485);
+  width: var(--pw); height: var(--ph);
+  background: #1C1C1E;
+  border-radius: 50px;
+  padding: 10px;
+  box-shadow:
+    0 0 0 2px #3A3A3C,
+    0 32px 90px rgba(0,0,0,0.75),
+    inset 0 0 0 1px rgba(255,255,255,0.07);
+  display: flex; flex-direction: column;
+  position: relative;
+}
+.phone-inner {
+  flex: 1;
+  background: #000;
+  border-radius: 42px;
+  overflow: hidden;
+  display: flex; flex-direction: column;
+}
+.phone-status {
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 14px 20px 2px;
+  color: #fff; font-size: 11px; flex-shrink: 0;
+}
+.status-time { font-size: 15px; font-weight: 700; letter-spacing: -0.03em; }
+.status-icons { display: flex; gap: 5px; align-items: center; }
+.status-icons svg { width: 14px; height: 14px; fill: #fff; }
+
+.chat-header {
+  background: rgba(20,20,22,0.96);
+  border-bottom: 0.5px solid #2C2C2E;
+  padding: 6px 16px 10px;
+  display: flex; flex-direction: column; align-items: center; gap: 5px;
+  flex-shrink: 0;
+}
+.chat-avatar {
+  width: 44px; height: 44px; border-radius: 50%;
+  background: #1c2a3a;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: 700; font-size: 17px; color: #fff;
+  overflow: hidden; position: relative;
+}
+.chat-avatar img {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%; object-fit: cover;
+  object-position: center 8%;
+  display: none;
+}
+.chat-avatar img.loaded { display: block; }
+.chat-name { color: #fff; font-size: 13px; font-weight: 600; }
+.chat-sub  { color: #8e8e93; font-size: 10px; }
+
+.chat-messages {
+  flex: 1;
+  overflow-y: auto; overflow-x: hidden;
+  padding: 14px 11px 8px;
+  display: flex; flex-direction: column; gap: 6px;
+  scroll-behavior: smooth;
+}
+.chat-messages::-webkit-scrollbar { display: none; }
+
+.msg-timestamp {
+  text-align: center; color: #8e8e93;
+  font-size: 10px; margin: 2px 0 6px;
+}
+
+/* Chat bubbles */
+.bubble-row {
+  display: flex;
+  opacity: 0; transform: translateY(5px);
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+.bubble-row.in  { justify-content: flex-start; }
+.bubble-row.out { justify-content: flex-end; }
+.bubble-row.show { opacity: 1; transform: none; }
+
+.bubble {
+  max-width: 76%;
+  padding: 9px 13px;
+  border-radius: 18px;
+  font-size: 13.5px; line-height: 1.5;
+  word-break: break-word;
+}
+.bubble.in  {
+  background: #3A3A3C; color: #fff;
+  border-bottom-left-radius: 4px;
+}
+.bubble.out {
+  background: #0B84FF; color: #fff;
+  border-bottom-right-radius: 4px;
+}
+
+/* Typing indicator */
+.typing-row {
+  display: flex; padding-left: 0;
+  opacity: 0; transform: translateY(5px);
+  transition: opacity 0.28s, transform 0.28s;
+}
+.typing-row.show { opacity: 1; transform: none; }
+.typing-bubble {
+  background: #3A3A3C; border-radius: 18px;
+  border-bottom-left-radius: 4px;
+  padding: 11px 14px;
+  display: flex; gap: 4px; align-items: center;
+}
+.dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: #8E8E93;
+  animation: bounce 1.4s ease-in-out infinite;
+}
+.dot:nth-child(2) { animation-delay: .22s; }
+.dot:nth-child(3) { animation-delay: .44s; }
+@keyframes bounce {
+  0%,60%,100% { transform: translateY(0); opacity: .45; }
+  30%          { transform: translateY(-6px); opacity: 1; }
+}
+
+/* Input area */
+.chat-input-wrap {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 11px 14px;
+  background: rgba(20,20,22,0.96);
+  border-top: 0.5px solid #2C2C2E;
+  flex-shrink: 0;
+}
+
+/* Debrief proceed button — replaces input area after conversation ends */
+.proceed-wrap {
+  display: none;
+  padding: 10px 11px 14px;
+  background: rgba(20,20,22,0.96);
+  border-top: 0.5px solid #2C2C2E;
+  flex-shrink: 0;
+}
+.proceed-wrap.visible { display: block; }
+.proceed-btn {
+  width: 100%; padding: 12px 16px;
+  border-radius: 20px; border: none;
+  background: #0B84FF; color: #fff;
+  font-size: 13.5px; font-weight: 600; font-family: inherit;
+  cursor: pointer; display: flex; align-items: center;
+  justify-content: center; gap: 7px;
+  transition: background 0.2s, transform 0.12s;
+}
+.proceed-btn:hover  { background: #0070E0; }
+.proceed-btn:active { transform: scale(0.98); }
+.proceed-btn svg { flex-shrink: 0; }
+.chat-input {
+  flex: 1;
+  background: #2C2C2E;
+  border: 1px solid #3A3A3C;
+  border-radius: 20px;
+  padding: 8px 13px;
+  color: #fff; font-size: 13.5px; font-family: inherit;
+  outline: none; resize: none;
+  min-height: 34px; max-height: 76px;
+  line-height: 1.45; overflow-y: auto;
+  transition: border-color 0.2s;
+}
+.chat-input::placeholder { color: #636366; }
+.chat-input:focus { border-color: #0B84FF; }
+
+.send-btn {
+  width: 44px; height: 44px; border-radius: 50%; border: none;
+  background: #0B84FF;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; flex-shrink: 0;
+  transition: background 0.15s, transform 0.15s, opacity 0.2s;
+  opacity: .38; pointer-events: none;
+}
+.send-btn.on { opacity: 1; pointer-events: auto; }
+.send-btn.on:hover { background: #0070E0; transform: scale(1.06); }
+.send-btn svg { width: 14px; height: 14px; fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+
+.home-bar {
+  width: 38px; height: 4px; border-radius: 2px;
+  background: rgba(255,255,255,0.28);
+  margin: 7px auto 3px;
+  flex-shrink: 0;
+}
+
+/* ── Screen 4: Debrief ──────────────────────────────────────────────────────── */
+#s4 { align-items: center; justify-content: center; }
+
+.debrief-scene {
+  position: absolute; inset: 0;
+  display: flex; align-items: flex-end;
+}
+.debrief-char {
+  position: absolute;
+  left: 4%; bottom: 0;
+  width: 36%; max-width: 500px;
+  height: 92%;
+  z-index: 2;
+  display: flex; align-items: flex-end; justify-content: center;
+}
+.debrief-char img {
+  position: absolute; bottom: 0; left: 0;
+  height: 100%; width: auto;
+  display: none;
+}
+.debrief-char img.loaded { display: block; }
+.debrief-char-ph {
+  padding-bottom: 36px; z-index: 1;
+  display: flex; flex-direction: column;
+  align-items: center; gap: 10px;
+  color: rgba(255,255,255,0.28); font-size: 0.72rem;
+}
+.debrief-char-ph .icon {
+  width: 72px; height: 72px; border-radius: 50%;
+  background: rgba(255,255,255,0.07);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 2rem; font-weight: 700;
+  color: rgba(255,255,255,0.28);
+}
+.debrief-card {
+  position: absolute;
+  left: 38%; top: 50%; transform: translateY(-50%);
+  width: 48%; max-width: 560px;
+  border-radius: 28px; overflow: hidden;
+  box-shadow: 0 40px 100px rgba(0,0,0,0.65);
+  z-index: 1;
+}
+.debrief-panel {
+  background: #111827;
+  padding: 42px 44px 38px;
+  display: flex; flex-direction: column;
+  color: #fff;
+}
+.debrief-headline {
+  font-size: 1.35rem; font-weight: 800;
+  line-height: 1.3; letter-spacing: -0.02em;
+  margin: 0 0 28px;
+  outline: none;
+}
+.debrief-headline:focus,
+.debrief-headline:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+.takeaway-label {
+  font-size: 0.7rem; font-weight: 700;
+  letter-spacing: 0.1em; text-transform: uppercase;
+  margin: 0 0 4px;
+}
+.debrief-rule {
+  height: 1px; background: rgba(255,255,255,0.09);
+  margin: 0 0 24px;
+}
+
+/* Compact takeaway rows */
+.debrief-takeaway {
+  display: flex; gap: 14px; align-items: flex-start;
+  margin-bottom: 20px;
+}
+.takeaway-icon {
+  flex-shrink: 0; width: 28px; height: 28px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 0.8rem; margin-top: 1px;
+}
+.takeaway-icon.good    { background: rgba(52,199,89,0.15); color: #34C759; }
+.takeaway-icon.improve { background: rgba(255,159,10,0.15); color: #FF9F0A; }
+.takeaway-label.good    { color: #34C759; }
+.takeaway-label.improve { color: #FF9F0A; }
+.takeaway-text {
+  font-size: 0.9rem; line-height: 1.6;
+  color: rgba(255,255,255,0.8);
+}
+
+/* Debrief action buttons */
+.debrief-actions {
+  display: flex; gap: 12px; align-items: center;
+  margin-top: auto; padding-top: 28px;
+  flex-wrap: wrap;
+}
+.download-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 11px 22px; border-radius: 10px; border: none;
+  background: #0B84FF; color: #fff;
+  font-size: 0.85rem; font-weight: 600; font-family: inherit;
+  cursor: pointer; transition: background 0.2s;
+}
+.download-btn:hover { background: #0070E0; }
+.download-btn svg { width: 15px; height: 15px; }
+.try-again-btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 11px 22px; border-radius: 10px;
+  border: 1.5px solid rgba(255,255,255,0.4);
+  background: transparent; color: rgba(255,255,255,0.75);
+  font-size: 0.85rem; font-weight: 600; font-family: inherit;
+  cursor: pointer; transition: all 0.2s;
+}
+.try-again-btn:hover {
+  background: rgba(255,255,255,0.07);
+  border-color: rgba(255,255,255,0.4); color: #fff;
+}
+
+/* ── Accessibility ──────────────────────────────────────────────────────────── */
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+}
+*:focus-visible {
+  outline: 2px solid #0B84FF;
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* ── Screen 0 fade-in cascade ───────────────────────────────────────────────── */
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: none; }
+}
+
+.stats-card .stats-headline,
+.stats-card .stat-block,
+.stats-card .stats-cta,
+.stats-card .begin-btn {
+  opacity: 0;
+  animation: fadeInUp 0.65s ease forwards;
+}
+
+.stats-card .stats-headline          { animation-delay: 0.25s; }
+.stats-card .stat-block:nth-child(1) { animation-delay: 0.55s; }
+.stats-card .stat-block:nth-child(2) { animation-delay: 0.85s; }
+.stats-card .stat-block:nth-child(3) { animation-delay: 1.15s; }
+.stats-card .stats-cta               { animation-delay: 1.45s; }
+.stats-card .begin-btn               { animation-delay: 1.75s; }
+
+/* ── Reduced motion ─────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  .screen, .bubble-row, .typing-row { transition: none; }
+  .dot { animation: none; opacity: .6; }
+  .stats-card .stats-headline,
+  .stats-card .stat-block,
+  .stats-card .stats-cta,
+  .stats-card .begin-btn {
+    opacity: 1; animation: none;
+  }
+}
+
+/* ── Responsive tweaks ──────────────────────────────────────────────────────── */
+@media (max-width: 680px) {
+  .stats-card { padding: 36px 24px 32px; }
+  .stats-row { grid-template-columns: 1fr; gap: 12px; }
+  .stats-headline { font-size: 1.35rem; }
+  .intro-card { flex-direction: column; gap: 24px; padding: 28px 24px; }
+  .intro-char-wrap { flex: none; width: 120px; height: 160px; align-self: center; }
+  .debrief-card { flex-direction: column; }
+  .debrief-char { flex: none; height: 200px; }
+  .form-card { padding: 36px 28px; }
+}
+</style>
+</head>
+<body>
+<div class="stage">
+
+  <!-- Background video -->
+  <div class="bg" aria-hidden="true">
+    <video autoplay loop muted playsinline>
+      <source src="blurred_office_bg.mp4" type="video/mp4">
+    </video>
+  </div>
+
+  <!-- ── Screen 0: Stats / Hook ─────────────────────────────────────────── -->
+  <div class="screen active" id="s0" role="main" aria-label="Introduction">
+    <div class="stats-card">
+      <h1 class="stats-headline">Drawing the Line</h1>
+
+      <div class="stats-row" aria-label="Key statistics">
+        <div class="stat-block">
+          <div class="stat-number">1 in 3</div>
+          <div class="stat-text">employees say they lack the flexibility needed to maintain a healthy work-life balance.
+            <span class="stat-source"><a href="https://www.apa.org/pubs/reports/work-well-being" target="_blank" rel="noopener">APA Work and Well-Being Survey<span class="sr-only"> (opens in new tab)</span></a></span>
+          </div>
+        </div>
+        <div class="stat-block">
+          <div class="stat-number">76%</div>
+          <div class="stat-text">of workers say they experience burnout on the job at least sometimes.
+            <span class="stat-source"><a href="https://www.gallup.com/workplace/349484/state-of-the-global-workplace.aspx" target="_blank" rel="noopener">Gallup State of the Global Workplace<span class="sr-only"> (opens in new tab)</span></a></span>
+          </div>
+        </div>
+        <div class="stat-block">
+          <div class="stat-number">$322B</div>
+          <div class="stat-text">is lost annually to employee burnout — in turnover, lost productivity, and missed work.
+            <span class="stat-source"><a href="https://www.gallup.com/workplace/282659/employee-burnout-perspective-paper.aspx" target="_blank" rel="noopener">Gallup, Employee Burnout: Causes and Cures<span class="sr-only"> (opens in new tab)</span></a></span>
+          </div>
+        </div>
+      </div>
+
+      <p class="stats-cta">It's 7:45 pm on a Thursday. Your manager, Nerijus, just texted you with a last-minute request. How you respond to him can change everything.</p>
+      <button class="begin-btn" id="begin-btn">
+        Find out what you'd say
+        <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 4 10 8 6 12"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── Screen 1: Personalization ──────────────────────────────────────── -->
+  <div class="screen" id="s1" aria-hidden="true" aria-label="Setup">
+    <div class="form-card">
+      <h1>Before we start…</h1>
+      <p class="subtitle">We'll tailor the scenario to where you are in your career.</p>
+
+      <label class="field-label" for="name-in">What's your name?</label>
+      <input class="name-input" id="name-in" type="text"
+             placeholder="Type your name here"
+             autocomplete="off" maxlength="40">
+
+      <span class="field-label" id="tenure-label">How long have you been with Nerijus's team?</span>
+      <div class="tenure-options" role="group" aria-labelledby="tenure-label">
+        <button class="tenure-btn" data-t="new" aria-pressed="false">
+          <span class="tenure-title">Just getting started</span>
+          <span class="tenure-sub">Under 6 months</span>
+        </button>
+        <button class="tenure-btn" data-t="mid" aria-pressed="false">
+          <span class="tenure-title">Finding my footing</span>
+          <span class="tenure-sub">6 months to 2 years</span>
+        </button>
+        <button class="tenure-btn" data-t="veteran" aria-pressed="false">
+          <span class="tenure-title">Well established</span>
+          <span class="tenure-sub">More than 2 years</span>
+        </button>
+      </div>
+
+      <button class="start-btn" id="start-btn" disabled aria-disabled="true">Let's go <span aria-hidden="true">→</span></button>
+    </div>
+  </div>
+
+  <!-- ── Screen 2: Intro ─────────────────────────────────────────────────── -->
+  <div class="screen" id="s2" aria-hidden="true" aria-label="Scenario introduction">
+    <div class="intro-scene">
+      <div class="intro-char-wrap">
+        <img id="intro-img" src="nerijus-neutral.png?v=3" alt="Nerijus, your manager"
+             onload="this.style.display='block'; document.getElementById('intro-ph').style.display='none';"
+             onerror="this.style.display='none';">
+        <div class="char-ph" id="intro-ph">
+          <div class="char-ph-icon">N</div>
+          <span>Nerijus</span>
+        </div>
+      </div>
+      <div class="intro-card">
+      <div class="intro-text">
+        <div class="intro-eyebrow">Your scenario</div>
+        <h2 id="intro-h">Setting the scene…</h2>
+        <p class="intro-scenario" id="intro-body"></p>
+        <button class="continue-btn" id="continue-btn">
+          Start texting
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 4 10 8 6 12"/></svg>
+        </button>
+      </div>
+      </div><!-- /.intro-card -->
+    </div><!-- /.intro-scene -->
+  </div>
+
+  <!-- ── Screen 3: Phone / Chat ──────────────────────────────────────────── -->
+  <div class="screen" id="s3" aria-hidden="true" aria-label="Text message simulation">
+    <div class="phone-wrap">
+      <div class="phone-frame">
+        <div class="phone-inner">
+
+          <!-- Status bar -->
+          <div class="phone-status" aria-hidden="true">
+            <span class="status-time" id="clock">7:45</span>
+            <span class="status-icons">
+              <svg viewBox="0 0 17 12" aria-hidden="true"><rect x="0" y="8" width="3" height="4" rx="0.5"/><rect x="4.5" y="5.5" width="3" height="6.5" rx="0.5"/><rect x="9" y="2.5" width="3" height="9.5" rx="0.5"/><rect x="13.5" y="0" width="3" height="12" rx="0.5" opacity=".35"/></svg>
+              <svg viewBox="0 0 16 12" aria-hidden="true"><path d="M1 4.5C4.2 1.5 11.8 1.5 15 4.5" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M3.5 7C5.8 4.8 10.2 4.8 12.5 7" stroke="#fff" stroke-width="1.5" fill="none" stroke-linecap="round"/><circle cx="8" cy="11" r="1.2"/></svg>
+              <svg viewBox="0 0 25 12" aria-hidden="true"><rect x="0" y="1" width="21" height="10" rx="2" stroke="#fff" stroke-width="1.2" fill="none"/><rect x="21.5" y="3.5" width="2" height="5" rx="1" fill="rgba(255,255,255,0.5)"/><rect x="1.5" y="2.5" width="16" height="7" rx="1" fill="#fff"/></svg>
+            </span>
+          </div>
+
+          <!-- Contact header -->
+          <div class="chat-header">
+            <div class="chat-avatar" id="chat-avatar">
+              <img src="nerijus-neutral.png?v=3" alt=""
+                   onload="this.classList.add('loaded');"
+                   onerror="this.remove();">
+              N
+            </div>
+            <span class="chat-name">Nerijus</span>
+            <span class="chat-sub">The Boss</span>
+          </div>
+
+          <!-- Messages -->
+          <div class="chat-messages" id="msgs" aria-live="polite" aria-label="Text messages">
+            <div class="msg-timestamp">Today 7:45 PM</div>
+          </div>
+
+          <!-- Input -->
+          <div class="chat-input-wrap" id="chat-input-wrap">
+            <textarea class="chat-input" id="chat-in" placeholder="iMessage" rows="1"
+                      aria-label="Type your response to Nerijus"></textarea>
+            <button class="send-btn" id="send-btn" aria-label="Send">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <line x1="22" y1="2" x2="11" y2="13"/>
+                <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Proceed to debrief — shown after conversation ends -->
+          <div class="proceed-wrap" id="proceed-wrap">
+            <button class="proceed-btn" id="proceed-btn">
+              See your results
+              <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 4 10 8 6 12"/></svg>
+            </button>
+          </div>
+
+        </div>
+        <div class="home-bar" aria-hidden="true"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Screen 4: Debrief ───────────────────────────────────────────────── -->
+  <div class="screen" id="s4" aria-hidden="true" aria-label="Debrief">
+    <div class="debrief-scene">
+      <div class="debrief-char" id="debrief-char">
+        <img id="debrief-img" src="" alt="Nerijus's reaction">
+        <div class="debrief-char-ph" id="debrief-ph">
+          <div class="icon">N</div>
+          <span>Nerijus</span>
+        </div>
+      </div>
+      <div class="debrief-card" id="debrief-card">
+      <div class="debrief-panel">
+        <h2 class="debrief-headline" id="d-headline" tabindex="-1"></h2>
+        <div class="debrief-rule"></div>
+
+        <div class="debrief-takeaway" id="d-well-row">
+          <div class="takeaway-icon good" aria-hidden="true">✓</div>
+          <div>
+            <h3 class="takeaway-label good">What you did well</h3>
+            <p class="takeaway-text" id="d-well"></p>
+          </div>
+        </div>
+
+        <div class="debrief-takeaway" id="d-better-row">
+          <div class="takeaway-icon improve" aria-hidden="true">→</div>
+          <div>
+            <h3 class="takeaway-label improve">What to try next time</h3>
+            <p class="takeaway-text" id="d-better"></p>
+          </div>
+        </div>
+
+        <div class="debrief-actions">
+          <button class="download-btn" id="playbook-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            Download Playbook
+          </button>
+          <button class="try-again-btn" id="retry-btn"><span aria-hidden="true">↩</span> Try again</button>
+        </div>
+      </div>
+      </div><!-- /.debrief-card -->
+    </div><!-- /.debrief-scene -->
+  </div>
+
+  <div class="sr-only" aria-live="assertive" id="announce"></div>
+</div>
+
+<script>
+'use strict';
+// ── State ─────────────────────────────────────────────────────────────────────
+const S = { name:'', tenure:null, branch:null, exchange:0, locked:false, actx:null };
+
+// ── Audio ─────────────────────────────────────────────────────────────────────
+function actx() {
+  if (!S.actx) S.actx = new (window.AudioContext || window.webkitAudioContext)();
+  return S.actx;
+}
+function keyClick() {
+  try {
+    const c = actx(), len = c.sampleRate * 0.042;
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++)
+      d[i] = (Math.random()*2-1) * Math.pow(1 - i/len, 9) * 0.6;
+    const src = c.createBufferSource(); src.buffer = buf;
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.18, c.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.042);
+    src.connect(g); g.connect(c.destination); src.start();
+  } catch(e) {}
+}
+function whoosh() {
+  try {
+    const c = actx(), t = c.currentTime;
+    const o = c.createOscillator(), g = c.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(920, t);
+    o.frequency.exponentialRampToValueAtTime(280, t + 0.19);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(0.24, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.19);
+    o.connect(g); g.connect(c.destination);
+    o.start(t); o.stop(t + 0.19);
+  } catch(e) {}
+}
+function chime() {
+  try {
+    const c = actx();
+    [880, 1109].forEach((freq, i) => {
+      const t = c.currentTime + i * 0.14;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; o.frequency.value = freq;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(0.2, t + 0.01);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.38);
+      o.connect(g); g.connect(c.destination);
+      o.start(t); o.stop(t + 0.38);
+    });
+  } catch(e) {}
+}
+
+// ── Keyword matching ──────────────────────────────────────────────────────────
+const KW = {
+  A: ['tomorrow morning','first thing','before the meeting','by 7','before 8','early','when i get in',
+      'happy to','i\'ll prioritize','i\'ll make sure','can we','in early','7am','7:30','morning',
+      'before anyone','have it ready','get in early','before the presentation','first thing tomorrow'],
+  B: ['sure','of course','no problem','i\'ll do it','on it','i can do that','right away','immediately',
+      'working on it','will do','okay','ok ','sounds good','got it','i\'ll get','absolutely',
+      'definitely','i\'ll take care','no worries','happy to help'],
+  C: ['after hours','personal time','off the clock','outside work hours','not fair',
+      'shouldn\'t have to','my time','boundaries','can\'t believe','not my responsibility',
+      'shouldn\'t be expected','after work','work-life','work life','unpaid',
+      // Natural refusal / unavailability language
+      'not available','not really available','unavailable','not able to','won\'t be able',
+      'wont be able','can\'t tonight','cant tonight','not tonight','tonight doesn\'t work',
+      'tonight won\'t work','tonight wont work','not going to be able','don\'t think i can',
+      'dont think i can','find someone else','someone else','can you ask','ask someone',
+      'no time','don\'t have time','dont have time','too busy','can\'t do this','cant do this',
+      'can\'t make it work','cant make it work','not possible','isn\'t possible','isnt possible',
+      'not going to work','won\'t work','wont work','not comfortable','prefer not',
+      'would rather not','have to decline','need to decline','can\'t commit','cant commit',
+      'not a good time','bad time','not in a position','no can do','pass on this',
+      'can\'t swing it','cant swing it','not happening','really can\'t','really cant'],
+};
+// Negation detection: strong refusal modals + task/context words
+const NEG = ['can\'t','cant','cannot','won\'t','wont','will not','not able',
+             'unable','not going to','not gonna','won\'t be able','wont be able',
+             'sorry','unfortunately','wish i could','afraid i','can not'];
+const TASK = ['tonight','this','it','help','work on','finish','the deck',
+              'send it','do it','complete','that','the presentation'];
+
+function hasNegation(t) {
+  return NEG.some(n => t.includes(n)) && TASK.some(w => t.includes(w));
+}
+
+function branch(text) {
+  const t = text.toLowerCase();
+  if (KW.A.some(k => t.includes(k))) return 'A'; // explicit morning/early offer
+  if (hasNegation(t))                return 'C'; // refusal modal + task context
+  if (KW.C.some(k => t.includes(k))) return 'C'; // explicit refusal/boundary language
+  if (KW.B.some(k => t.includes(k))) return 'B'; // explicit compliance
+  return 'C'; // default: ambiguous = hesitation, not agreement
+}
+
+function softened(text) {
+  return KW.A.some(k => text.toLowerCase().includes(k));
+}
+
+// ── Conversation data ─────────────────────────────────────────────────────────
+function p(text) { return text.replace(/\{n\}/g, S.name); }
+
+const PATHS = {
+  new: {
+    intro: {
+      h: 'It\'s 7:45pm on a Thursday.',
+      body: 'Three months into your new role, you\'ve been putting in the hours to make a good impression \u2014 and it\'s working. Your phone buzzes. It\'s Nerijus.',
+    },
+    open: 'Hey {n} \u2014 sorry to message so late. The Hartwell presentation just got bumped to 8am tomorrow. I need the slide deck finalized and sent to the team tonight. Can you make that happen?',
+    A: {
+      esc:    'I appreciate that, but the team really needs time to review it before they walk in. I need it tonight.',
+      close:  'Okay. Be in by 7:30 and have it ready before the meeting. I\u2019m counting on you.',
+      closeS: null,
+      out: 'good', img: 'nerijus-pleased.png',
+      hl: 'Nerijus respected the limit \u2014 and so should you.',
+      w: ['You acknowledged the urgency without dismissing it \u2014 that\u2019s the right opening move.',
+          'You offered a concrete, workable alternative rather than just saying no.',
+          'You held your position when Nerijus pushed back the second time.'],
+      b: ['As a newer employee, this takes real courage. The fact that you did it matters.',
+          'Setting a clear, workable limit early helps establish expectations for the long term.',
+          'The offer to come in early showed you\u2019re committed to the outcome \u2014 just not at the cost of your evening.'],
+      tip: 'Try: \u201CI want to make sure this gets done right. Let me come in early and have it ready before the meeting.\u201D Same outcome. Very different conversation.',
+    },
+    B: {
+      esc:    'Perfect. Send it over by 10 so I have time to review before bed.',
+      close:  'Knew I could count on you. See you tomorrow.',
+      closeS: null,
+      out: 'neutral', img: 'nerijus-thoughtful.png',
+      hl: 'Nerijus is happy \u2014 but is this sustainable?',
+      w: ['You came through when the team needed you.',
+          'Your reliability is real, and it\u2019s noticed.'],
+      b: ['Consistently saying yes to after-hours requests can set an expectation that\u2019s hard to walk back later.',
+          'Being new doesn\u2019t mean you have no standing to set limits \u2014 it just means you need to be thoughtful about how you frame them.',
+          'There\u2019s a difference between occasionally going above and beyond and making it the default.'],
+      tip: 'Try: \u201CI\u2019ll have it done first thing tomorrow \u2014 I\u2019ll be in early and have it ready before the meeting.\u201D Same reliability. Better boundary.',
+    },
+    C: {
+      esc:    'I understand you have a life, but this is a critical client. I thought you were committed to the team.',
+      close:  'Fine. We\u2019ll need to talk tomorrow about expectations.',
+      closeS: 'Look, I hear you. Let\u2019s figure something out \u2014 can you do a first pass tonight and finish in the morning?',
+      out: 'bad', img: 'nerijus-stern.png',
+      hl: 'That didn\u2019t go quite as planned.',
+      w: ['You were honest about your limits \u2014 and that\u2019s the right instinct.',
+          'You stood up for something you believe in, which takes nerve early in a role.'],
+      b: ['The framing came across as resistant rather than constructive \u2014 even if your feelings were valid.',
+          'Referencing \u201Cafter hours\u201D and \u201Cpersonal time\u201D puts Nerijus on the defensive, even when you\u2019re right.',
+          'The goal isn\u2019t to win the argument \u2014 it\u2019s to protect your time while keeping the relationship intact.'],
+      tip: 'Try: \u201CI want to make sure this gets done right. Let me come in early and have it ready before the meeting.\u201D Same outcome. Very different conversation.',
+    },
+  },
+
+  mid: {
+    intro: {
+      h: 'It\u2019s 7:45pm on a Thursday.',
+      body: 'You\u2019ve been with the team for about a year \u2014 long enough to know how things work and to have earned some trust. Your phone buzzes. It\u2019s Nerijus.',
+    },
+    open: 'Hey {n} \u2014 you\u2019ve probably seen the Hartwell meeting got moved to 8am. Any chance you can get the deck finalized and sent to the team tonight? I know it\u2019s late notice.',
+    A: {
+      esc:    'I hear you \u2014 I just need the team to have time to review it. Is there any way to get it done tonight?',
+      close:  'Fair enough. See you at 7.',
+      closeS: null,
+      out: 'good', img: 'nerijus-pleased.png',
+      hl: 'Nerijus got the message \u2014 and so did you.',
+      w: ['You used the standing you\u2019ve built to set a reasonable limit without damaging the relationship.',
+          'The tone was collaborative, not confrontational \u2014 you acknowledged the pressure while still holding your position.',
+          'Offering a concrete morning alternative made it easy for Nerijus to say yes.'],
+      b: ['Nerijus knows you \u2014 this kind of honest, calm communication builds trust over time.',
+          'The second response is where it really counted: you didn\u2019t cave when he pushed back.',
+          'You\u2019re establishing a pattern here, not just solving tonight\u2019s problem.'],
+      tip: 'Notice what you said \u2014 you didn\u2019t say no. You redirected. That\u2019s the skill worth keeping.',
+    },
+    B: {
+      esc:    'Great. Send it over by 10. Really appreciate it.',
+      close:  'You\u2019re a lifesaver. See you tomorrow.',
+      closeS: null,
+      out: 'neutral', img: 'nerijus-thoughtful.png',
+      hl: 'You delivered \u2014 but at what cost?',
+      w: ['Nerijus clearly values and trusts you, and you came through.',
+          'Your dependability is genuinely one of your strongest assets.'],
+      b: ['After a year, you have real standing to push back gently \u2014 and you didn\u2019t use it.',
+          'This isn\u2019t about being difficult. It\u2019s about being sustainable.',
+          'A simple reframe might have gotten the same result with less cost to you.'],
+      tip: 'Try: \u201CI\u2019ll have it done first thing tomorrow \u2014 I\u2019ll be in early and have it ready before the meeting.\u201D You\u2019re still saying yes to the outcome, just not to the timeline.',
+    },
+    C: {
+      esc:    'I\u2019m not trying to take advantage of you. This is a one-off situation. I thought we had a good enough relationship to ask.',
+      close:  'Alright. We should probably find some time to talk about expectations on both sides.',
+      closeS: 'Look, I hear you. Let\u2019s figure something out \u2014 can you do a first pass tonight and finish in the morning?',
+      out: 'bad', img: 'nerijus-stern.png',
+      hl: 'The message was right. The delivery needs work.',
+      w: ['You recognized that something felt off, and you named it.',
+          'After a year, advocating for yourself is appropriate and healthy.'],
+      b: ['The language you chose put Nerijus on the defensive \u2014 even though his ask was genuinely inconvenient.',
+          '\u201COutside work hours\u201D can feel like you\u2019re reading from a policy document rather than talking to a colleague.',
+          'Try anchoring in the outcome instead: you\u2019re still saying no to tonight \u2014 just more constructively.'],
+      tip: 'Try: \u201CI want to do this well. Let me come in early and give it the focus it deserves.\u201D Same limit. Better landing.',
+    },
+  },
+
+  veteran: {
+    intro: {
+      h: 'It\u2019s 7:45pm on a Thursday.',
+      body: 'You\u2019ve been with Nerijus\u2019s team for over two years. You\u2019re trusted, experienced, and you\u2019ve delivered in a crunch before. Your phone buzzes. It\u2019s Nerijus.',
+    },
+    open: 'Hey {n} \u2014 you know how these things go. Hartwell got moved to 8am. I could really use the deck finalized and sent to the team tonight. You\u2019ve always come through.',
+    A: {
+      esc:    'I know it\u2019s a lot to ask. Is there really no way to get at least a first draft over tonight?',
+      close:  'You know what \u2014 you\u2019re right. I appreciate the honesty. See you at 7.',
+      closeS: null,
+      out: 'good', img: 'nerijus-pleased.png',
+      hl: 'That\u2019s how it\u2019s done.',
+      w: ['You drew on your standing to protect your time \u2014 and it worked.',
+          'The framing showed confidence without entitlement: you weren\u2019t refusing the work, you were protecting its quality.',
+          'Holding your position in the second exchange was the key moment. You didn\u2019t budge, and Nerijus respected it.'],
+      b: ['Experienced employees who model healthy limits help build a better team culture \u2014 what you do here sets a precedent.',
+          'Notice that you never said \u201Cno.\u201D You redirected. That\u2019s a skill.'],
+      tip: 'What you did here is the model. Write it down and use it again.',
+    },
+    B: {
+      esc:    'I knew I could count on you. Send it over by 10.',
+      close:  'You\u2019re the best. See you in the morning.',
+      closeS: null,
+      out: 'neutral', img: 'nerijus-thoughtful.png',
+      hl: 'You\u2019ve earned the right to push back. Use it.',
+      w: ['Your track record makes you genuinely invaluable to Nerijus \u2014 and that showed.',
+          'You delivered, as you always do.'],
+      b: ['With two years behind you, you had more leverage here than almost anyone else on the team \u2014 and you didn\u2019t use it.',
+          'There\u2019s a cost to always being the person who says yes: over time, it signals that your time is available without limit.',
+          'Nerijus called on you precisely because he knew you\u2019d say yes. That\u2019s a pattern worth examining.'],
+      tip: 'Try: \u201CNerijus, tonight\u2019s not great for me \u2014 but I\u2019ll be in early and have it ready before the meeting.\u201D You\u2019ve earned that conversation.',
+    },
+    C: {
+      esc:    'I\u2019m not trying to be unreasonable. After everything we\u2019ve worked through together, I didn\u2019t expect this response.',
+      close:  'Let\u2019s sit down tomorrow and get on the same page about how we work together.',
+      closeS: 'Look, I hear you. Let\u2019s figure something out \u2014 can you do a first pass tonight and finish in the morning?',
+      out: 'bad', img: 'nerijus-stern.png',
+      hl: 'You were protecting the right thing \u2014 just not in the right way.',
+      w: ['After two years, you\u2019ve absolutely earned the right to protect your personal time.',
+          'Naming the problem directly \u2014 rather than just doing the work \u2014 is the right instinct.'],
+      b: ['But defensive isn\u2019t direct. Nerijus heard \u201Cnot fair\u201D as an attack, not a limit.',
+          'You know each other well enough for direct honesty. Use the relationship, don\u2019t test it.',
+          'The goal is to protect your evening and preserve the trust you\u2019ve spent two years building. Both are possible.'],
+      tip: 'Try: \u201CNerijus, I can\u2019t do this tonight \u2014 but I\u2019ll be in early and I\u2019ll have it ready before the meeting.\u201D Direct. Clear. No drama.',
+    },
+  },
+};
+
+// ── Chat helpers ──────────────────────────────────────────────────────────────
+const msgs   = document.getElementById('msgs');
+const chatIn = document.getElementById('chat-in');
+const sendBtn = document.getElementById('send-btn');
+
+function addBubble(text, who) {
+  const row = document.createElement('div');
+  row.className = 'bubble-row ' + (who === 'n' ? 'in' : 'out');
+  const b = document.createElement('div');
+  b.className = 'bubble ' + (who === 'n' ? 'in' : 'out');
+  b.textContent = text;
+  row.appendChild(b);
+  msgs.appendChild(row);
+  requestAnimationFrame(() => requestAnimationFrame(() => row.classList.add('show')));
+  msgs.scrollTop = msgs.scrollHeight;
+}
+
+let typingRow = null;
+function showTyping() {
+  typingRow = document.createElement('div');
+  typingRow.className = 'typing-row';
+  typingRow.innerHTML = '<div class="typing-bubble"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div>';
+  msgs.appendChild(typingRow);
+  requestAnimationFrame(() => requestAnimationFrame(() => typingRow.classList.add('show')));
+  msgs.scrollTop = msgs.scrollHeight;
+}
+function hideTyping() {
+  if (typingRow) { msgs.removeChild(typingRow); typingRow = null; }
+}
+function nerijusSays(text, delay = 1900) {
+  return new Promise(res => {
+    showTyping();
+    setTimeout(() => {
+      hideTyping();
+      addBubble(p(text), 'n');
+      chime();
+      res();
+    }, delay);
+  });
+}
+
+// ── Conversation flow ─────────────────────────────────────────────────────────
+async function startChat() {
+  const path = PATHS[S.tenure];
+  S.locked = true; chatIn.disabled = true;
+  sendBtn.classList.remove('on');
+  await nerijusSays(path.open, 1300);
+  S.exchange = 1; S.locked = false;
+  chatIn.disabled = false; chatIn.focus();
+}
+
+async function onSend() {
+  if (S.locked) return;
+  const text = chatIn.value.trim();
+  if (!text) return;
+  whoosh();
+  addBubble(text, 'me');
+  chatIn.value = ''; chatIn.style.height = 'auto';
+  sendBtn.classList.remove('on');
+  S.locked = true; chatIn.disabled = true;
+  const path = PATHS[S.tenure];
+
+  if (S.exchange === 1) {
+    S.branch = branch(text);
+    await nerijusSays(path[S.branch].esc);
+    S.exchange = 2; S.locked = false;
+    chatIn.disabled = false; chatIn.focus();
+
+  } else if (S.exchange === 2) {
+    const br = path[S.branch];
+    const closer = (S.branch === 'C' && br.closeS && softened(text))
+                   ? br.closeS : br.close;
+    await nerijusSays(closer);
+    S.locked = true; chatIn.disabled = true;
+    chatIn.placeholder = 'Conversation complete';
+    announce('Conversation complete. Press See your results to continue.');
+    // Give the learner time to read before the button appears
+    setTimeout(() => {
+      document.getElementById('chat-input-wrap').style.display = 'none';
+      document.getElementById('proceed-wrap').classList.add('visible');
+      setTimeout(() => document.getElementById('proceed-btn').focus(), 50);
+    }, 800);
+  }
+}
+
+// ── Screen navigation ─────────────────────────────────────────────────────────
+function show(next, prev) {
+  if (prev) {
+    const el = document.getElementById(prev);
+    el.classList.remove('active');
+    el.setAttribute('aria-hidden','true');
+  }
+  const el = document.getElementById(next);
+  el.classList.add('active');
+  el.removeAttribute('aria-hidden');
+}
+
+function announce(msg) {
+  document.getElementById('announce').textContent = msg;
+}
+
+function goPersonalization() {
+  show('s1','s0');
+  setTimeout(() => document.getElementById('name-in').focus(), 80);
+}
+
+function goIntro() {
+  const path = PATHS[S.tenure];
+  document.getElementById('intro-h').textContent    = p(path.intro.h);
+  document.getElementById('intro-body').textContent = p(path.intro.body);
+  show('s2','s1');
+  setTimeout(() => document.getElementById('continue-btn').focus(), 80);
+}
+
+function goChat() {
+  msgs.innerHTML = '<div class="msg-timestamp">Today 7:45 PM</div>';
+  chatIn.value = ''; chatIn.placeholder = 'iMessage';
+  chatIn.style.height = 'auto'; chatIn.disabled = false;
+  S.branch = null; S.exchange = 0; S.locked = false;
+  // Reset proceed / input area for fresh run
+  document.getElementById('chat-input-wrap').style.display = '';
+  document.getElementById('proceed-wrap').classList.remove('visible');
+  show('s3','s2');
+  startChat();
+}
+
+function showDebrief() {
+  const path = PATHS[S.tenure];
+  const br   = path[S.branch];
+
+  document.getElementById('debrief-card').className = 'debrief-card ' + br.out;
+
+  // Character image
+  const img = document.getElementById('debrief-img');
+  const ph  = document.getElementById('debrief-ph');
+  const altByOutcome = { good: 'Nerijus looking pleased', neutral: 'Nerijus looking thoughtful', bad: 'Nerijus looking stern' };
+  img.alt = altByOutcome[br.out] || 'Nerijus';
+  ph.style.display = 'flex';
+  img.classList.remove('loaded');
+  img.onload  = () => { img.classList.add('loaded'); ph.style.display = 'none'; };
+  img.onerror = () => { img.classList.remove('loaded'); ph.style.display = 'flex'; };
+  img.src = br.img + '?v=3';
+
+  // Headline
+  document.getElementById('d-headline').textContent = br.hl;
+
+  // Summarize: show first (most impactful) item from each list
+  document.getElementById('d-well').textContent   = br.w[0];
+  document.getElementById('d-better').textContent = br.b[0];
+
+  show('s4','s3');
+  setTimeout(() => document.getElementById('d-headline').focus(), 80);
+}
+
+function tryAgain() {
+  S.tenure = null; S.branch = null; S.exchange = 0;
+  document.getElementById('name-in').value = S.name;
+  document.querySelectorAll('.tenure-btn').forEach(b => {
+    b.classList.remove('selected'); b.setAttribute('aria-pressed','false');
+  });
+  const sb = document.getElementById('start-btn');
+  sb.classList.remove('ready'); sb.setAttribute('disabled',''); sb.setAttribute('aria-disabled','true');
+  show('s1','s4');
+  setTimeout(() => document.querySelector('.tenure-btn').focus(), 80);
+}
+
+// ── Playbook download ─────────────────────────────────────────────────────────
+function downloadPlaybook() {
+  const path = PATHS[S.tenure];
+  const br   = path[S.branch];
+  const tenureLabel = { new:'Just getting started (under 6 months)', mid:'Finding my footing (6 months–2 years)', veteran:'Well established (2+ years)' }[S.tenure];
+  const outcomeLabel = { good:'Positive outcome', neutral:'Neutral outcome', bad:'Needs refinement' }[br.out];
+  const date = new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'});
+
+  const wItems = br.w.map(t => `<li>${t}</li>`).join('');
+  const bItems = br.b.map(t => `<li>${t}</li>`).join('');
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Drawing the Line — Your Personal Playbook</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', -apple-system, sans-serif; color: #111; background: #fff; padding: 56px 64px; max-width: 760px; margin: 0 auto; line-height: 1.6; }
+  .cover-tag { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #0B84FF; margin-bottom: 12px; }
+  h1 { font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.2; margin-bottom: 8px; color: #0d1117; }
+  .meta { font-size: 0.85rem; color: #666; margin-bottom: 48px; }
+  .meta span { margin-right: 18px; }
+  h2 { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #888; margin-bottom: 14px; margin-top: 36px; }
+  .scenario-box { background: #f7f8fa; border-left: 4px solid #0B84FF; border-radius: 0 10px 10px 0; padding: 18px 22px; margin-bottom: 4px; }
+  .scenario-box p { font-size: 0.95rem; color: #333; line-height: 1.65; }
+  .outcome-badge { display: inline-block; padding: 5px 14px; border-radius: 20px; font-size: 0.78rem; font-weight: 700; margin-bottom: 10px; }
+  .outcome-badge.good    { background: #e6f9ec; color: #1a8a3a; }
+  .outcome-badge.neutral { background: #fff5e0; color: #a06800; }
+  .outcome-badge.bad     { background: #fdecea; color: #c0392b; }
+  .headline { font-size: 1.25rem; font-weight: 700; color: #0d1117; margin-bottom: 4px; }
+  ul { padding-left: 18px; margin-bottom: 4px; }
+  li { font-size: 0.9rem; margin-bottom: 8px; color: #333; line-height: 1.6; }
+  .tip-box { background: #eef5ff; border-radius: 12px; padding: 20px 22px; margin-top: 8px; }
+  .tip-box .tip-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; color: #0B84FF; margin-bottom: 8px; }
+  .tip-box p { font-size: 0.9rem; color: #1a2d4a; line-height: 1.65; }
+  .framework { background: #f7f8fa; border-radius: 12px; padding: 24px 26px; margin-top: 8px; }
+  .framework ol { padding-left: 18px; }
+  .framework li { margin-bottom: 10px; font-size: 0.9rem; }
+  .framework li strong { color: #0d1117; }
+  .stats-section { border-top: 1px solid #e5e7eb; padding-top: 28px; margin-top: 36px; }
+  .stat-row { display: flex; gap: 24px; margin-bottom: 16px; flex-wrap: wrap; }
+  .stat-item { background: #f7f8fa; border-radius: 10px; padding: 14px 18px; flex: 1; min-width: 160px; }
+  .stat-num { font-size: 1.5rem; font-weight: 800; color: #0d1117; }
+  .stat-desc { font-size: 0.78rem; color: #555; margin-top: 3px; line-height: 1.4; }
+  .stat-src { font-size: 0.68rem; color: #999; margin-top: 4px; }
+  .footer { margin-top: 48px; padding-top: 20px; border-top: 1px solid #e5e7eb; font-size: 0.75rem; color: #aaa; }
+  @media print {
+    body { padding: 32px 40px; }
+    .tip-box, .framework { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<div class="cover-tag">Drawing the Line · Personal Playbook</div>
+<h1>Your personalized debrief, ${S.name}.</h1>
+<div class="meta">
+  <span>📅 ${date}</span>
+  <span>👤 ${tenureLabel}</span>
+</div>
+
+<h2>Your scenario</h2>
+<div class="scenario-box">
+  <p>${p(path.intro.body)}</p>
+  <p style="margin-top:10px; color:#555; font-size:0.88rem;">${p(path.open)}</p>
+</div>
+
+<h2>Outcome</h2>
+<div class="outcome-badge ${br.out}">${outcomeLabel}</div>
+<p class="headline">${br.hl}</p>
+
+<h2>What you did well</h2>
+<ul>${wItems}</ul>
+
+<h2>What to work on</h2>
+<ul>${bItems}</ul>
+
+<h2>The model response</h2>
+<div class="tip-box">
+  <div class="tip-label">What to say next time</div>
+  <p>${br.tip}</p>
+</div>
+
+<h2>A framework for every after-hours ask</h2>
+<div class="framework">
+  <ol>
+    <li><strong>Acknowledge the urgency.</strong> Show that you hear the pressure — "I know this is important" — before anything else. This keeps the other person from getting defensive.</li>
+    <li><strong>State your limit clearly.</strong> Be brief and confident. You don't need to over-explain. "Tonight doesn't work for me" is a complete sentence.</li>
+    <li><strong>Anchor it in the outcome.</strong> Reframe around the result, not your preference. "I want to make sure this is done right" puts you both on the same side.</li>
+    <li><strong>Offer a concrete alternative.</strong> Come in early, send a draft, schedule a call. A specific offer is harder to refuse than a flat no — and it shows you're committed to the work.</li>
+    <li><strong>Hold the line on the second ask.</strong> This is where most people cave. If you've already offered a reasonable alternative, you don't need to concede. Staying calm is the skill.</li>
+  </ol>
+</div>
+
+<div class="stats-section">
+  <h2>Why this matters</h2>
+  <div class="stat-row">
+    <div class="stat-item">
+      <div class="stat-num">1 in 3</div>
+      <div class="stat-desc">employees say they lack the flexibility to maintain work-life balance</div>
+      <div class="stat-src">APA Work and Well-Being Survey</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">76%</div>
+      <div class="stat-desc">of workers report experiencing burnout on the job at least sometimes</div>
+      <div class="stat-src">Gallup State of the Global Workplace</div>
+    </div>
+    <div class="stat-item">
+      <div class="stat-num">$322B</div>
+      <div class="stat-desc">lost annually to employee burnout in turnover and lost productivity</div>
+      <div class="stat-src">Gallup</div>
+    </div>
+  </div>
+  <p style="font-size:0.85rem; color:#555; line-height:1.65;">Protecting your time isn't selfish — it's sustainable. The skill you practiced today is one most people never get to practice in a safe environment. Use it.</p>
+</div>
+
+<div class="footer">Generated from the Workplace Boundary Simulation · For personal use and reflection</div>
+
+</body>
+</html>`;
+
+  const blob = new Blob([html], { type: 'text/html' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url;
+  a.download = `boundary-playbook-${S.name.toLowerCase().replace(/\s+/g,'-') || 'learner'}.html`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 3000);
+}
+
+// ── UI listeners ──────────────────────────────────────────────────────────────
+document.getElementById('begin-btn').addEventListener('click', goPersonalization);
+
+const nameIn  = document.getElementById('name-in');
+const startBt = document.getElementById('start-btn');
+
+function checkReady() {
+  const ok = nameIn.value.trim().length > 0 && S.tenure !== null;
+  startBt.classList.toggle('ready', ok);
+  if (ok) {
+    startBt.removeAttribute('disabled');
+    startBt.removeAttribute('aria-disabled');
+  } else {
+    startBt.setAttribute('disabled', '');
+    startBt.setAttribute('aria-disabled', 'true');
+  }
+}
+nameIn.addEventListener('input', checkReady);
+
+document.querySelectorAll('.tenure-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tenure-btn').forEach(b => {
+      b.classList.remove('selected'); b.setAttribute('aria-pressed','false');
+    });
+    btn.classList.add('selected'); btn.setAttribute('aria-pressed','true');
+    S.tenure = btn.dataset.t;
+    checkReady();
+  });
+});
+
+startBt.addEventListener('click', () => {
+  const name = nameIn.value.trim();
+  if (!name || !S.tenure) return;
+  S.name = name;
+  goIntro();
+});
+
+document.getElementById('continue-btn').addEventListener('click', goChat);
+
+let lastClick = 0;
+chatIn.addEventListener('input', () => {
+  chatIn.style.height = 'auto';
+  chatIn.style.height = Math.min(chatIn.scrollHeight, 76) + 'px';
+  sendBtn.classList.toggle('on', chatIn.value.trim().length > 0);
+  const now = Date.now();
+  if (now - lastClick > 48) { lastClick = now; keyClick(); }
+});
+chatIn.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) {
+    e.preventDefault();
+    if (!S.locked && chatIn.value.trim()) onSend();
+  }
+});
+sendBtn.addEventListener('click', onSend);
+document.getElementById('proceed-btn').addEventListener('click', showDebrief);
+document.getElementById('retry-btn').addEventListener('click', tryAgain);
+document.getElementById('playbook-btn').addEventListener('click', downloadPlaybook);
+
+// Clock
+(function tick() {
+  const now = new Date();
+  const h = now.getHours() % 12 || 12;
+  const m = String(now.getMinutes()).padStart(2,'0');
+  document.getElementById('clock').textContent = `${h}:${m}`;
+  setTimeout(tick, 30000);
+})();
+</script>
+</body>
+</html>
